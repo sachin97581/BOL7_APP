@@ -1,0 +1,316 @@
+<!-- html -->
+<!-- File: web/index.html
+Simple single-page UI that shows devices, tasks, and allows submitting natural language tasks.
+Assumes backend at http://localhost:5000.
+-->
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>AutoGLM Phone Automation UI</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { display: flex; gap: 20px; }
+        .panel { border: 1px solid #ddd; padding: 12px; width: 45%; }
+        textarea { width: 100%; height: 80px; }
+        pre { background:#f6f6f6;padding:8px; }
+    </style>
+</head>
+<style>
+    :root {
+        --bg: #f7f9fc;
+        --panel-bg: #ffffff;
+        --border: #e0e6ed;
+        --primary: #2563eb;
+        --text: #1f2937;
+        --muted: #6b7280;
+        --success: #16a34a;
+        --error: #dc2626;
+        --shadow: 0 4px 12px rgba(0,0,0,0.06);
+        --radius: 8px;
+    }
+
+    * {
+        box-sizing: border-box;
+    }
+
+    body {
+        margin: 0;
+        padding: 24px;
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+    }
+
+    h2 {
+        margin-bottom: 16px;
+        font-size: 22px;
+        font-weight: 600;
+    }
+
+    h3 {
+        margin-top: 0;
+        font-size: 18px;
+        border-bottom: 1px solid var(--border);
+        padding-bottom: 6px;
+    }
+
+    h4 {
+        margin: 16px 0 8px;
+        font-size: 14px;
+        color: var(--muted);
+    }
+
+    label {
+        font-size: 14px;
+        color: var(--muted);
+    }
+
+    input, textarea, button {
+        font-family: inherit;
+        font-size: 14px;
+    }
+
+    input, textarea {
+        padding: 8px 10px;
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        outline: none;
+        transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    input:focus, textarea:focus {
+        border-color: var(--primary);
+        box-shadow: 0 0 0 2px rgba(37,99,235,0.15);
+    }
+
+    textarea {
+        resize: vertical;
+        min-height: 90px;
+        margin-bottom: 8px;
+    }
+
+    button {
+        padding: 8px 14px;
+        border-radius: var(--radius);
+        border: none;
+        background: var(--primary);
+        color: white;
+        cursor: pointer;
+        transition: background 0.2s, transform 0.05s;
+    }
+
+    button:hover {
+        background: #1d4ed8;
+    }
+
+    button:active {
+        transform: translateY(1px);
+    }
+
+    .container {
+        display: flex;
+        gap: 20px;
+        margin-top: 16px;
+    }
+
+    .panel {
+        background: var(--panel-bg);
+        border-radius: var(--radius);
+        border: 1px solid var(--border);
+        box-shadow: var(--shadow);
+        padding: 14px;
+        width: 45%;
+        max-height: 70vh;
+        overflow-y: auto;
+    }
+
+    ul {
+        padding-left: 16px;
+        margin: 0;
+    }
+
+    li {
+        margin-bottom: 6px;
+        font-size: 13px;
+    }
+
+    pre {
+        background: #f3f4f6;
+        border-radius: 6px;
+        padding: 10px;
+        font-size: 12px;
+        overflow-x: auto;
+        margin-top: 6px;
+    }
+
+    #tasks > div {
+        margin-bottom: 12px;
+    }
+
+    #tasks b {
+        color: var(--primary);
+        font-size: 13px;
+    }
+
+    /* Small screens */
+    @media (max-width: 900px) {
+        .container {
+            flex-direction: column;
+        }
+        .panel {
+            width: 100%;
+        }
+    }
+</style>
+
+<body>
+<h2>AutoGLM Phone Automation</h2>
+<div>
+    <label>Backend URL: <input id="backendUrl" value="http://localhost:5000" style="width:300px"></label>
+    <button id="refreshBtn">Refresh</button>
+</div>
+<div class="container">
+    <div class="panel">
+        <h3>Devices</h3>
+        <ul id="deviceList"></ul>
+    </div>
+    <div class="panel">
+        <h3>Submit Task</h3>
+        <textarea id="taskText" placeholder="Write a natural language task"></textarea>
+        <div>
+            <input id="deviceId" placeholder="optional device id" style="width:60%">
+            <button id="submitTask">Submit</button>
+        </div>
+        <h4>Recent Tasks</h4>
+        <div id="tasks"></div>
+    </div>
+</div>
+
+<!--<script>-->
+<!--    async function fetchDevices() {-->
+<!--      const base = document.getElementById('backendUrl').value;-->
+<!--      const res = await fetch(base + '/api/devices');-->
+<!--      const arr = await res.json();-->
+<!--      const list = document.getElementById('deviceList');-->
+<!--      list.innerHTML = '';-->
+<!--      arr.forEach(d => {-->
+<!--        const li = document.createElement('li');-->
+<!--        li.textContent = d.id + ' — ' + JSON.stringify(d.info);-->
+<!--        list.appendChild(li);-->
+<!--      });-->
+<!--    }-->
+<!--    async function fetchTasks() {-->
+<!--      const base = document.getElementById('backendUrl').value;-->
+<!--      const res = await fetch(base + '/api/tasks');-->
+<!--      const arr = await res.json();-->
+<!--      const container = document.getElementById('tasks');-->
+<!--      container.innerHTML = '';-->
+<!--      arr.forEach(t => {-->
+<!--        const el = document.createElement('div');-->
+<!--        el.style.borderTop = '1px solid #eee';-->
+<!--        el.style.paddingTop = '8px';-->
+<!--        el.innerHTML = `<b>${t.id}</b> [${t.status}]<br>${t.text}<br><pre>${JSON.stringify(t.interpretation,null,2)}</pre><pre>result: ${JSON.stringify(t.result||{},null,2)}</pre>`;-->
+<!--        container.appendChild(el);-->
+<!--      });-->
+<!--    }-->
+<!--    document.getElementById('refreshBtn').addEventListener('click', ()=>{fetchDevices(); fetchTasks();});-->
+<!--    document.getElementById('submitTask').addEventListener('click', async ()=>{-->
+<!--      const base = document.getElementById('backendUrl').value;-->
+<!--      const text = document.getElementById('taskText').value;-->
+<!--      const deviceId = document.getElementById('deviceId').value || undefined;-->
+<!--      const res = await fetch(base + '/api/submit_task', {-->
+<!--        method: 'POST',-->
+<!--        headers: {'Content-Type':'application/json'},-->
+<!--        body: JSON.stringify({text, device_id: deviceId})-->
+<!--      });-->
+<!--      if (res.ok) {-->
+<!--        alert('Submitted');-->
+<!--        fetchTasks();-->
+<!--      } else {-->
+<!--        alert('Failed to submit');-->
+<!--      }-->
+<!--    });-->
+<!--    // Auto-refresh-->
+<!--    setInterval(()=>{fetchDevices(); fetchTasks();}, 5000);-->
+<!--    fetchDevices(); fetchTasks();-->
+<!--</script>-->
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+
+      async function fetchDevices() {
+        const base = document.getElementById('backendUrl').value;
+        if (!base) return;
+
+        const res = await fetch(base + '/api/devices');
+        const arr = await res.json();
+        const list = document.getElementById('deviceList');
+        list.innerHTML = '';
+        arr.forEach(d => {
+          const li = document.createElement('li');
+          li.textContent = d.id + ' — ' + JSON.stringify(d.info);
+          list.appendChild(li);
+        });
+      }
+
+      async function fetchTasks() {
+        const base = document.getElementById('backendUrl').value;
+        if (!base) return;
+
+        const res = await fetch(base + '/api/tasks');
+        const arr = await res.json();
+        const container = document.getElementById('tasks');
+        container.innerHTML = '';
+        arr.forEach(t => {
+          const el = document.createElement('div');
+          el.style.borderTop = '1px solid #eee';
+          el.style.paddingTop = '8px';
+          el.innerHTML = `
+            <b>${t.id}</b> [${t.status}]<br>
+            ${t.text}<br>
+            <pre>${JSON.stringify(t.interpretation, null, 2)}</pre>
+            <pre>result: ${JSON.stringify(t.result || {}, null, 2)}</pre>
+          `;
+          container.appendChild(el);
+        });
+      }
+
+      document.getElementById('refreshBtn').addEventListener('click', () => {
+        fetchDevices();
+        fetchTasks();
+      });
+
+      document.getElementById('submitTask').addEventListener('click', async () => {
+        const base = document.getElementById('backendUrl').value;
+        const text = document.getElementById('taskText').value;
+        const deviceId = document.getElementById('deviceId').value || undefined;
+
+        const res = await fetch(base + '/api/submit_task', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, device_id: deviceId })
+        });
+
+        if (res.ok) {
+          alert('Submitted');
+          fetchTasks();
+        } else {
+          alert('Failed to submit');
+        }
+      });
+
+      // Auto refresh
+      setInterval(() => {
+        fetchDevices();
+        fetchTasks();
+      }, 5000);
+
+      fetchDevices();
+      fetchTasks();
+
+    });
+</script>
+
+
+</body>
+</html>
